@@ -1,9 +1,13 @@
 [![Build & Release Drop&Resize ](https://github.com/Weegley/Drop-Resize/actions/workflows/BuildAndReleaseDropResize.yml/badge.svg)](https://github.com/Weegley/Drop-Resize/actions/workflows/BuildAndReleaseDropResize.yml)
-# Drop&Resize
+# Drop&Resize — Free Batch Image Resizer for Windows
 
-Drop&Resize is a small Windows utility for quickly resizing image files.
+**[Download for Windows](https://github.com/Weegley/Drop-Resize/releases/latest/download/DropResize-Windows.zip)** · **[Website](https://weegley.github.io/Drop-Resize/)** · **[Русский](README_RU.md)**
+
+Drop&Resize is a fast, free, open-source batch image resizer for Windows — an alternative to QPR, TinyPic, and similar photo resizing tools. Resize multiple photos locally with drag and drop, reusable size profiles, and parallel processing.
 
 It is designed for a simple workflow: choose a resize profile, drag original images into the window, and drag the resized results back out to Explorer, Outlook, or another application.
+
+Released under the [MIT license](LICENSE.txt). No subscription or account is required. Image processing happens on your computer; photos are not uploaded to a cloud service.
 
 ## Features
 
@@ -88,8 +92,13 @@ Run functional regression tests with `powershell -NoProfile -ExecutionPolicy Byp
 
 Drop&Resize focuses on speed and simplicity. It does not include image editing, history, project management, cloud upload, RAW/WebP/HEIC/AVIF support, or GPU acceleration.
 
-## Screenshots:
-<img  src="https://github.com/user-attachments/assets/12c21104-5e31-40fb-8398-6c1b2b257d51" /> <img src="https://github.com/user-attachments/assets/f6d2823a-c54f-4a1d-8bb7-dccd0e0c820f" /> <img  src="https://github.com/user-attachments/assets/6ec8dd74-f395-4d6d-89f2-682a5ae29e9c" />
+## Screenshot
+
+![Drop&Resize batch photo resizing: size profiles, parallel workers, and completed image cards](docs/assets/drop-resize-screenshot.png)
+
+## License
+
+Drop&Resize is free and open source under the [MIT license](LICENSE.txt). You can inspect, modify, and redistribute the source under its terms.
 
 ## Changelog
 
@@ -98,5 +107,7 @@ See [CHANGELOG.md](CHANGELOG.md) and [GitHub Releases](https://github.com/Weegle
 ## Release workflow
 
 Pushes to `master` build and test the exact pushed commit, verify the generated executable version, and publish `DropResize-Windows.zip`. Version numbers combine `BaseVersion` in the project file with the workflow run number. Manual runs on other branches build and test without publishing.
+
+The bilingual [GitHub Pages website](https://weegley.github.io/Drop-Resize/) is published separately from `master:/docs`. Website and documentation edits are excluded from application releases. See [website publication and Search Console setup](docs/PUBLISHING.md).
 
 The package includes only the application and license. Release notes combine the current curated changelog section with GitHub's generated notes. The workflow no longer creates documentation commits or appends duplicate history to this README. Existing tags must resolve to the tested source commit before a release can be updated.

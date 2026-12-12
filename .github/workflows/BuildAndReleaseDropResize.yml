@@ -5,6 +5,8 @@ on:
   push:
     branches: [master]
     paths-ignore:
+      # Pages publishes independently; website edits must not create application versions.
+      - "docs/**"
       - "**/*.md"
       - "**/*.txt"
       - "LICENSE"
