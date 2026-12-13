@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Windows.Forms;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace DropResize
@@ -17,7 +18,22 @@ namespace DropResize
             Task.Run(() => UpdateWorkspace.CleanupAfterStartupAsync(application.GetName().Version, application.Location));
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new Form1());
+            // Hold the handle for every installed instance. Portable copies do not block Setup.
+            using (var running = Installation.IsInstalled(application.Location)
+                ? new Mutex(false, "Weegley.DropResize.Installed") : null)
+            {
+                if (running != null)
+                {
+                    var settings = Properties.Settings.Default;
+                    if (settings.UpgradeRequired)
+                    {
+                        settings.Upgrade();
+                        settings.UpgradeRequired = false;
+                        settings.Save();
+                    }
+                }
+                Application.Run(new Form1());
+            }
         }
     }
 }

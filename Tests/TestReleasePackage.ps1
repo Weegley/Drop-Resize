@@ -5,7 +5,7 @@ $projectRoot = Split-Path $PSScriptRoot -Parent
 $applicationPath = Join-Path $projectRoot ("bin\$Configuration\Drop&Resize.exe")
 $version = [Version][Diagnostics.FileVersionInfo]::GetVersionInfo($applicationPath).FileVersion
 $testFolder = Join-Path $projectRoot ('tmp\package-test-' + [Guid]::NewGuid().ToString('N'))
-$package = & (Join-Path $projectRoot 'Build\PackageRelease.ps1') -Configuration $Configuration -ExpectedRevision $version.Revision -OutputFolder $testFolder
+$package = & (Join-Path $projectRoot 'Build\PackageRelease.ps1') -PortableOnly -Configuration $Configuration -ExpectedRevision $version.Revision -OutputFolder $testFolder
 $archive = [IO.Compression.ZipFile]::OpenRead($package.ArchivePath)
 try {
     $fileNames = @($archive.Entries | Where-Object { $_.Name } | ForEach-Object { $_.FullName.Replace('\', '/') } | Sort-Object)
@@ -27,6 +27,15 @@ $notes = Get-Content -LiteralPath $package.NotesPath -Raw
 $expectedHeading = "## v$($version.Major).$($version.Minor).$($version.Build)"
 if (-not $notes.StartsWith($expectedHeading) -or [Regex]::Matches($notes, '(?m)^## ').Count -ne 1) {
     throw 'Release notes include the wrong version section.'
+}
+$fixture = Join-Path $testFolder 'changelog.md'
+foreach ($heading in @('## Website - 2026-12-12', '### Web', '### GitHub Pages')) {
+    Set-Content -LiteralPath $fixture -Value "## v1.2.3`n- Resize images`n$heading`n- Update landing page" -Encoding UTF8
+    try {
+        & (Join-Path $projectRoot 'Build\Get-ReleaseNotes.ps1') -BaseVersion '1.2.3' -Changelog $fixture | Out-Null
+        throw 'Website section was accepted.'
+    }
+    catch { if ($_.Exception.Message -notlike 'Unexpected section*') { throw } }
 }
 $mismatchRejected = $false
 try {

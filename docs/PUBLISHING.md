@@ -4,6 +4,8 @@ The public website is static HTML and CSS. It uses local images, no JavaScript r
 
 ## GitHub Pages
 
+Record website, SEO and Pages changes in the Git history of this directory. Reserve the root CHANGELOG.md for versioned changes to the Windows application.
+
 - Repository: `Weegley/Drop-Resize`.
 - Settings → Pages → Source: **Deploy from a branch**.
 - Branch: **master**; directory: **/docs**.
@@ -31,7 +33,7 @@ Do not copy DiskPrep's verification file as a substitute for confirming ownershi
 
 - Check English and Russian pages on desktop and mobile, including language switching and keyboard navigation.
 - Verify local image/CSS links, JSON-LD, self-canonicals, reciprocal language links, and both sitemap URLs.
-- Confirm that the download link resolves to `DropResize-Windows.zip` in the latest release.
+- Check both languages after the first release with Setup. The two download links must resolve to `DropResize-Setup.exe` and `DropResize-Windows.zip` in the same latest release. The existing ZIP URL remains the structured data download URL.
 - After publication, verify HTTP 200 for both pages, the stylesheet, both images, and the XML sitemap.
 
 GitHub Pages hosts this project below `/Drop-Resize/`. A `robots.txt` placed here would not control crawling: robots directives are read from the host root. The page canonicals and sitemap use the complete project URL with the correct path case.

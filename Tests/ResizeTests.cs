@@ -23,6 +23,19 @@ internal static class ResizeTests
     [STAThread]
     private static int Main(string[] args)
     {
+        if (args.Length == 3 && (args[0] == "--installed" || args[0] == "--portable"))
+        {
+            // Resolve the application assembly from the real installation, not bin\Tests.
+            var installed = Assembly.LoadFrom(args[1]);
+            AppDomain.CurrentDomain.AssemblyResolve += (sender, request) =>
+                request.Name == installed.FullName ? installed : null;
+            root = AppDomain.CurrentDomain.BaseDirectory;
+            bool registered = args[0] == "--installed";
+            Test(args[0] + " identity, embedded worker and resized PNG", () => TestPackagedApp(args[1], registered));
+            if (registered)
+                Test("installed copy hands the verified Setup to the helper", () => UpdateCleanupTests.TestSetupHandoff(args[2]));
+            return failed == 0 ? 0 : 1;
+        }
         // Reuse this executable as a deliberately failing worker for protocol/lifecycle tests.
         if (args.Length == 1 && args[0].EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
             return FakeWorker(args[0]);
@@ -54,6 +67,7 @@ internal static class ResizeTests
         Test("callback failure stops peers and cleans job files", TestCallbackFailure);
         Test("worker crash, missing executable and invalid protocol", TestWorkerFailures);
         Test("cards own small previews, dispose safely, tolerate missing preview", TestCards);
+        Test("Russian UI and English fallback, profiles, workers, cards and updates", CardInteractionTests.TestLanguages);
         Test("double-click opens each card area through the default file association", CardInteractionTests.TestOpenByDoubleClick);
         Test("Enter opens the current card and respects sidebar keyboard focus", CardInteractionTests.TestOpenByEnter);
         Test("missing outputs and viewer launch errors do not break card opening", CardInteractionTests.TestOpenFailures);
@@ -64,6 +78,9 @@ internal static class ResizeTests
         Test("clearing 1000 cards releases results with bounded layout work", CardInteractionTests.TestLargeBatchClear);
         Test("deleting 1000 selected cards leaves the list reusable", CardInteractionTests.TestLargeSelectionDelete);
         Test("new batch cleanup releases the previous output folder", CardInteractionTests.TestBatchFolderCleanup);
+        Test("release notes only include changes since the running build", UpdateCleanupTests.TestChangesSince);
+        Test("portable and installed copies select only their own release asset", UpdateCleanupTests.TestReleaseChannels);
+        Test("installer digest and version must match the release", UpdateCleanupTests.TestInstallerIdentity);
         Test("download handoff preserves files owned by the updater", UpdateCleanupTests.TestDownloadHandoff);
         Test("download, ZIP and updater launch failures remove temporary files", UpdateCleanupTests.TestPreparationFailures);
         Test("canceled and partial update downloads remove temporary files", UpdateCleanupTests.TestDownloadCancellation);
@@ -76,6 +93,17 @@ internal static class ResizeTests
 
         Console.WriteLine("Passed: {0}; failed: {1}. Artifacts: {2}", passed, failed, root);
         return failed == 0 ? 0 : 1;
+    }
+
+    private static void TestPackagedApp(string path, bool registered)
+    {
+        Assert(string.Equals(typeof(WorkerProcessPool).Assembly.Location, Path.GetFullPath(path),
+            StringComparison.OrdinalIgnoreCase), "Test resolved the wrong assembly.");
+        Assert(Installation.IsInstalled(path) == registered, "Incorrect update channel.");
+        worker = EmbeddedExecutableCache.GetExecutablePath("Drop&Resize.Worker.exe");
+        var result = RunPool(new[] { Picture(640, 480) }, Folder()).Single();
+        using (var image = Image.FromFile(result.OutputPath))
+            Assert(image.Width == 160 && image.Height == 120, "Installed worker produced the wrong image size.");
     }
 
     private static void Test(string name, Action body)

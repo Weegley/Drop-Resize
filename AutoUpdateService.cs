@@ -5,6 +5,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -42,44 +43,53 @@ namespace DropResize
 
             if (string.IsNullOrWhiteSpace(updateInfo.DownloadUrl))
             {
-                throw new InvalidOperationException("Release does not contain a downloadable Windows package.");
+                throw new InvalidOperationException(UiText.MissingPackage);
             }
 
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             cancellationToken.ThrowIfCancellationRequested();
             var updateRoot = UpdateWorkspace.Create(updateInfo.Version);
-            var packagePath = Path.Combine(updateRoot, "DropResize-Windows.zip");
+            var packagePath = Path.Combine(updateRoot, updateInfo.UseInstaller ? Installation.SetupName : Installation.PortableName);
             var extractPath = Path.Combine(updateRoot, "package");
             var updaterStarted = false;
 
             try
             {
-                statusChanged?.Invoke("Downloading update...");
+                statusChanged?.Invoke(UiText.Downloading);
                 await DownloadFileAsync(updateInfo.DownloadUrl, packagePath, cancellationToken).ConfigureAwait(false);
 
                 cancellationToken.ThrowIfCancellationRequested();
-                statusChanged?.Invoke("Preparing update...");
+                statusChanged?.Invoke(UiText.PreparingUpdate);
                 cancellationToken.ThrowIfCancellationRequested();
-                Directory.CreateDirectory(extractPath);
-                ZipFile.ExtractToDirectory(packagePath, extractPath);
-                cancellationToken.ThrowIfCancellationRequested();
-
-                var sourceExecutable = FindPackagedExecutable(extractPath);
-                var sourceDirectory = Path.GetDirectoryName(sourceExecutable);
                 var currentExecutable = Assembly.GetExecutingAssembly().Location;
+                if (Installation.IsInstalled(currentExecutable) != updateInfo.UseInstaller)
+                    throw new InvalidOperationException(UiText.ChangedInstallation);
+
+                string source;
+                if (updateInfo.UseInstaller)
+                {
+                    VerifyInstaller(packagePath, updateInfo);
+                    source = packagePath;
+                }
+                else
+                {
+                    ZipFile.ExtractToDirectory(packagePath, extractPath);
+                    source = Path.GetDirectoryName(FindPackagedExecutable(extractPath));
+                }
+                cancellationToken.ThrowIfCancellationRequested();
                 var targetDirectory = Path.GetDirectoryName(currentExecutable);
                 var updaterPath = getUpdaterPath();
 
-                statusChanged?.Invoke("Restarting to apply update...");
+                statusChanged?.Invoke(updateInfo.UseInstaller ? UiText.StartingSetup : UiText.Restarting);
                 cancellationToken.ThrowIfCancellationRequested();
-                startUpdater(updaterPath, sourceDirectory, targetDirectory, currentExecutable, updateRoot);
-                // The updater now owns these files and removes the ZIP and extraction tree in finally.
+                startUpdater(updaterPath, source, targetDirectory, currentExecutable, updateRoot);
+                // The helper keeps the download alive until Setup or the portable copy finishes.
                 updaterStarted = true;
 
                 return new AutoUpdateStartResult
                 {
                     UpdaterPath = updaterPath,
-                    SourceDirectory = sourceDirectory,
+                    SourceDirectory = updateInfo.UseInstaller ? updateRoot : source,
                     TargetDirectory = targetDirectory
                 };
             }
@@ -87,6 +97,19 @@ namespace DropResize
             {
                 if (!updaterStarted) UpdateWorkspace.TryDelete(updateRoot);
             }
+        }
+
+        internal static void VerifyInstaller(string path, UpdateInfo update)
+        {
+            using (var file = File.OpenRead(path))
+            using (var hash = SHA256.Create())
+            {
+                var digest = "sha256:" + BitConverter.ToString(hash.ComputeHash(file)).Replace("-", "");
+                if (!string.Equals(digest, update.InstallerDigest, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException(UiText.InvalidHash);
+            }
+            if (FileVersionInfo.GetVersionInfo(path).FileVersion?.Trim() != update.Version.ToString())
+                throw new InvalidDataException(UiText.InvalidVersion);
         }
 
         private static HttpClient CreateClient()
@@ -127,7 +150,7 @@ namespace DropResize
 
             if (executable.Length == 0)
             {
-                throw new InvalidOperationException("Downloaded package does not contain " + ApplicationFileName + ".");
+                throw new InvalidOperationException(UiText.NoApplication + ApplicationFileName + ".");
             }
 
             return executable[0];
@@ -135,7 +158,7 @@ namespace DropResize
 
         private static void StartUpdater(
             string updaterPath,
-            string sourceDirectory,
+            string source,
             string targetDirectory,
             string executablePath,
             string updateRoot)
@@ -143,7 +166,7 @@ namespace DropResize
             var currentProcess = Process.GetCurrentProcess();
             var arguments =
                 currentProcess.Id + " " +
-                Quote(sourceDirectory) + " " +
+                Quote(source) + " " +
                 Quote(targetDirectory) + " " +
                 Quote(executablePath) + " " +
                 Quote(updateRoot);
@@ -157,7 +180,7 @@ namespace DropResize
                 CreateNoWindow = true
             }))
             {
-                if (updater == null) throw new InvalidOperationException("The update helper could not be started.");
+                if (updater == null) throw new InvalidOperationException(UiText.UpdaterFailed);
             }
         }
 

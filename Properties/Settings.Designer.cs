@@ -19,6 +19,14 @@ namespace DropResize.Properties
 
         private static Settings defaultInstance = ((Settings)(global::System.Configuration.ApplicationSettingsBase.Synchronized(new Settings())));
 
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool UpgradeRequired
+        {
+            get { return (bool)this["UpgradeRequired"]; }
+            set { this["UpgradeRequired"] = value; }
+        }
+
         public static Settings Default
         {
             get

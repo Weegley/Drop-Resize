@@ -27,6 +27,8 @@ namespace DropResize
         private Task currentProcessingTask;
         private bool isProcessing;
         private bool updateCheckInProgress;
+        private bool changelogRequested;
+        private UpdateInfo availableUpdate;
         private bool suppressUpdateCheckSettingSave;
         private TempBatchManager currentBatchFolder;
         private int currentBatchId;
@@ -152,11 +154,41 @@ namespace DropResize
         private void ConfigureRuntimeUi()
         {
             Text = "Drop&Resize " + GetCurrentVersionText();
+            statusLabel.UseMnemonic = false;
+            statusLabel.Links.Clear();
+            statusLabel.LinkClicked += ShowChangelog;
+            var changelog = new LinkLabel { AutoSize = true, Text = UiText.Changelog };
+            changelog.LinkClicked += ShowChangelog;
+            changelog.TabIndex = checkUpdatesCheckBox.TabIndex + 1;
+            sidebarPanel.Controls.Add(changelog, 0, 13);
+            if (UiText.Russian)
+            {
+                profileCaptionLabel.Text = "Профиль";
+                addProfileButton.Text = "Добавить";
+                editProfileButton.Text = "Изменить";
+                deleteProfileButton.Text = "Удалить";
+                resetProfileButton.Text = "Сбросить";
+                workersCaptionLabel.Text = "Число процессов";
+                resizeAgainButton.Text = "Обработать снова";
+                checkUpdatesCheckBox.Text = "Проверять обновления";
+                instructionLabel.Text = "Перетащите изображения сюда.\n" +
+                    "Чтобы сохранить результат, перетащите карточки в папку.\n\n" +
+                    "Ctrl + щелчок — выбрать отдельные карточки. Ctrl+A — выбрать все готовые.\n" +
+                    "Shift + щелчок или Shift + стрелки — выделить диапазон.\n" +
+                    "Стрелки — перейти к другой карточке. Delete — убрать выбранные.\n" +
+                    "Двойной щелчок или Enter — открыть готовый файл.";
+                statusLabel.Text = "Готово";
+                processingLabel.Text = "Обработка изображений…";
+                profileComboBox.Format += (sender, e) =>
+                {
+                    if (e.ListItem is ResizeProfile profile) e.Value = UiText.ProfileName(profile);
+                };
+            }
             BindProfiles(profileStore.LoadLastProfileId());
             profileComboBox.SelectedIndexChanged += ProfileComboBox_SelectedIndexChanged;
 
             workerComboBox.Items.Clear();
-            workerComboBox.Items.AddRange(new object[] { "Auto", "1", "2", "4", "8", "16", "Custom" });
+            workerComboBox.Items.AddRange(new object[] { UiText.Automatic, "1", "2", "4", "8", "16", UiText.Manual });
             workerComboBox.SelectedIndex = 0;
             customWorkerCount.Maximum = Math.Max(1, Math.Min(WorkerProcessPool.MaximumWorkerCount, Environment.ProcessorCount * 2));
             customWorkerCount.Value = Math.Min(customWorkerCount.Maximum, Math.Max(1, Environment.ProcessorCount));
@@ -207,7 +239,7 @@ namespace DropResize
         {
             var baseProfile = ((ResizeProfile)profileComboBox.SelectedItem).Clone();
             baseProfile.Id = Guid.NewGuid().ToString("N");
-            baseProfile.Name = "Custom " + baseProfile.MaxWidth;
+            baseProfile.Name = UiText.CustomProfile + baseProfile.MaxWidth;
             baseProfile.IsBuiltIn = false;
 
             using (var dialog = new ProfileEditorDialog(baseProfile))
@@ -256,7 +288,7 @@ namespace DropResize
             if (selected.IsBuiltIn)
             {
                 MessageBox.Show(
-                    "Built-in profiles can be reset, but not deleted.",
+                    UiText.BuiltInProtected,
                     "Drop&Resize",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
@@ -264,7 +296,7 @@ namespace DropResize
             }
 
             var answer = MessageBox.Show(
-                "Delete this custom profile?",
+                UiText.DeleteProfile,
                 "Drop&Resize",
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question);
@@ -290,7 +322,7 @@ namespace DropResize
             if (!selected.IsBuiltIn)
             {
                 MessageBox.Show(
-                    "Only built-in profiles can be reset.",
+                    UiText.OnlyBuiltIn,
                     "Drop&Resize",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
@@ -311,7 +343,7 @@ namespace DropResize
 
         private void WorkerComboBox_SelectedIndexChanged(object sender, EventArgs e)
         {
-            customWorkerCount.Enabled = workerComboBox.SelectedItem.ToString() == "Custom";
+            customWorkerCount.Enabled = IsCustomWorkerCount;
         }
 
         private void CheckUpdatesCheckBox_CheckedChanged(object sender, EventArgs e)
@@ -379,21 +411,23 @@ namespace DropResize
 
             if (inputFiles.Count == 0)
             {
-                SetStatus("No existing source images are available for resize again.");
+                SetStatus(UiText.MissingSources);
                 return;
             }
 
             await StartProcessingAsync(inputFiles);
         }
 
+        private void ShowChangelog(object sender, LinkLabelLinkClickedEventArgs e)
+        {
+            changelogRequested = true;
+            if (availableUpdate == null) SetStatus(UiText.Checking);
+            BeginUpdateCheck();
+        }
+
         private void BeginUpdateCheck()
         {
-            if (updateCheckInProgress)
-            {
-                return;
-            }
-
-            if (!checkUpdatesCheckBox.Checked)
+            if (updateCheckInProgress || (!changelogRequested && !checkUpdatesCheckBox.Checked))
             {
                 return;
             }
@@ -413,22 +447,28 @@ namespace DropResize
 
             try
             {
-                var update = await updateCheckService.CheckForUpdateAsync(cancellationToken);
-                if (cancellationToken.IsCancellationRequested)
+                var update = availableUpdate;
+                string checkError = null;
+                try
                 {
-                    return;
+                    if (update == null)
+                        update = await updateCheckService.CheckForUpdateAsync(cancellationToken);
                 }
-
-                if (update == null)
+                catch (Exception ex) when (changelogRequested && !cancellationToken.IsCancellationRequested)
                 {
-                    return;
+                    // Manual checks report network failures in the dialog as well.
+                    checkError = UiText.UpdateFailed + ex.Message;
                 }
-
-                SetStatus("Update available: Drop&Resize " + update.VersionText + ".");
-                using (var dialog = new UpdateAvailableDialog(update))
+                cancellationToken.ThrowIfCancellationRequested();
+                if (update == null && !changelogRequested) return;
+                availableUpdate = update;
+                if (update == null) SetStatus(checkError ?? UiText.NoUpdate);
+                else ShowUpdateStatus(update.VersionText);
+                using (var dialog = new UpdateAvailableDialog(update, checkError))
                 {
-                    if (dialog.ShowDialog(this) == DialogResult.OK)
+                    if (dialog.ShowDialog(this) == DialogResult.OK && update != null)
                     {
+                        availableUpdate = null;
                         await InstallUpdateAsync(update, cancellationToken);
                     }
                 }
@@ -440,7 +480,7 @@ namespace DropResize
             {
                 if (!cancellationToken.IsCancellationRequested)
                 {
-                    SetStatus("Update check failed: " + ex.Message);
+                    SetStatus(UiText.UpdateFailed + ex.Message);
                 }
             }
             finally
@@ -451,6 +491,7 @@ namespace DropResize
                     updateCheckCancellation = null;
                 }
 
+                changelogRequested = false;
                 updateCheckInProgress = false;
             }
         }
@@ -460,7 +501,7 @@ namespace DropResize
             if (isProcessing)
             {
                 var answer = MessageBox.Show(
-                    "Cancel current processing and install the update now?",
+                    UiText.CancelForUpdate,
                     "Drop&Resize",
                     MessageBoxButtons.YesNo,
                     MessageBoxIcon.Question);
@@ -502,8 +543,8 @@ namespace DropResize
             if (files.Count == 0)
             {
                 SetStatus(droppedFiles.Any(IsInCurrentBatchFolder)
-                    ? "Dropped files from the current output batch were ignored."
-                    : "No supported image files were dropped.");
+                    ? UiText.Ignored
+                    : UiText.Unsupported);
                 return;
             }
 
@@ -515,7 +556,7 @@ namespace DropResize
             if (isProcessing)
             {
                 var answer = MessageBox.Show(
-                    "Cancel current processing and start a new batch?",
+                    UiText.CancelForBatch,
                     "Drop&Resize", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (answer != DialogResult.Yes) return;
             }
@@ -534,7 +575,7 @@ namespace DropResize
 
             try
             {
-                SetStatus("Preparing " + files.Count + " image(s)...");
+                SetStatus(string.Format(UiText.Preparing, files.Count));
                 ShowProcessingOverlay(files.Count, workerCount);
                 // Cancellation must finish closing every old worker before deleting its output files.
                 if (previousTask != null)
@@ -549,7 +590,7 @@ namespace DropResize
                 batchCancellation.Token.ThrowIfCancellationRequested();
                 if (batchId != currentBatchId) return;
                 currentBatchFolder = TempBatchManager.Create();
-                SetStatus("Processing " + files.Count + " image(s) with up to " + workerCount + " worker(s)...");
+                SetStatus(string.Format(UiText.Processing, files.Count, workerCount));
                 RecordBatchProgress(0, 0, batchId);
                 resultFlushTimer.Start();
                 await Task.Delay(20, batchCancellation.Token);
@@ -577,11 +618,11 @@ namespace DropResize
             }
             catch (OperationCanceledException)
             {
-                SetStatusSafe("Processing canceled.", batchId);
+                SetStatusSafe(UiText.Canceled, batchId);
             }
             catch (Exception ex)
             {
-                SetStatusSafe("Processing failed: " + ex.Message, batchId);
+                SetStatusSafe(UiText.Failed + ex.Message, batchId);
             }
             finally
             {
@@ -596,8 +637,7 @@ namespace DropResize
                     isProcessing = false;
                     if (finished)
                     {
-                        SetStatusSafe("Batch complete: " + successCount + " done, " + errorCount +
-                            " failed. Drag selected completed cards out to copy resized files.", batchId);
+                        SetStatusSafe(string.Format(UiText.Complete, successCount, errorCount), batchId);
                     }
                 }
                 batchCancellation.Dispose();
@@ -625,20 +665,21 @@ namespace DropResize
             return fullPath.StartsWith(folder, StringComparison.OrdinalIgnoreCase);
         }
 
+        private bool IsCustomWorkerCount => workerComboBox.SelectedIndex == workerComboBox.Items.Count - 1;
+
         private int GetWorkerCount()
         {
-            var selected = workerComboBox.SelectedItem.ToString();
-            if (selected == "Auto")
+            if (workerComboBox.SelectedIndex == 0)
             {
                 return WorkerProcessPool.GetAutomaticWorkerCount();
             }
 
-            if (selected == "Custom")
+            if (IsCustomWorkerCount)
             {
                 return (int)customWorkerCount.Value;
             }
 
-            return int.Parse(selected);
+            return int.Parse(workerComboBox.SelectedItem.ToString());
         }
 
         private void ClearCurrentBatch()
@@ -700,7 +741,7 @@ namespace DropResize
             {
                 if (progressBatchId == currentBatchId && totalImageCount > 0)
                 {
-                    SetStatus("Processed " + completedImageCount + " of " + totalImageCount + " image(s).");
+                    SetStatus(string.Format(UiText.Processed, completedImageCount, totalImageCount));
                     UpdateProcessingOverlay(completedImageCount, totalImageCount);
                 }
             }
@@ -958,7 +999,7 @@ namespace DropResize
             var outputPath = card.Result.OutputPath;
             if (!File.Exists(outputPath))
             {
-                SetStatus("Output file is no longer available: " + outputPath);
+                SetStatus(UiText.MissingOutput + outputPath);
                 return;
             }
 
@@ -972,12 +1013,12 @@ namespace DropResize
                     UseShellExecute = true,
                     Verb = "open"
                 });
-                SetStatus("Opened " + Path.GetFileName(fullPath) + ".");
+                SetStatus(UiText.Opened + Path.GetFileName(fullPath) + ".");
             }
             catch (Exception ex) when (ex is Win32Exception || ex is InvalidOperationException ||
                 ex is IOException || ex is UnauthorizedAccessException)
             {
-                SetStatus("Could not open file: " + ex.Message);
+                SetStatus(UiText.OpenFailed + ex.Message);
             }
         }
 
@@ -1340,8 +1381,16 @@ namespace DropResize
             SetStatus(text);
         }
 
+        private void ShowUpdateStatus(string version)
+        {
+            var message = UiText.UpdateAvailable + version + ".  ";
+            SetStatus(message + UiText.Changelog);
+            statusLabel.Links.Add(message.Length, UiText.Changelog.Length);
+        }
+
         private void SetStatus(string text)
         {
+            if (statusLabel.Links.Count > 0) statusLabel.Links.Clear();
             statusLabel.Text = text;
         }
 
@@ -1349,7 +1398,7 @@ namespace DropResize
         {
             processingProgressBar.Maximum = Math.Max(1, total);
             processingProgressBar.Value = 0;
-            processingLabel.Text = "Processing 0 of " + total + " image(s) with up to " + workerCount + " worker(s)...";
+            processingLabel.Text = string.Format(UiText.Starting, total, workerCount);
             processingOverlay.Visible = true;
             processingOverlay.BringToFront();
             processingOverlay.Refresh();
@@ -1364,7 +1413,7 @@ namespace DropResize
 
             processingProgressBar.Maximum = Math.Max(1, total);
             processingProgressBar.Value = Math.Max(0, Math.Min(processingProgressBar.Maximum, done));
-            processingLabel.Text = "Processing " + done + " of " + total + " image(s)...";
+            processingLabel.Text = string.Format(UiText.Progress, done, total);
         }
 
         private void HideProcessingOverlay()

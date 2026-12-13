@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -199,6 +200,57 @@ internal static class CardInteractionTests
         }
     }
 
+    public static void TestLanguages()
+    {
+        var original = CultureInfo.CurrentUICulture;
+        try
+        {
+            foreach (var locale in new[] { "ru-RU", "ru-KZ", "en-US", "de-DE" })
+            {
+                CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(locale);
+                var russian = locale.StartsWith("ru", StringComparison.Ordinal);
+                var profile = ResizeProfile.CreateBuiltInProfiles().First();
+                using (var window = new TestWindow())
+                using (var editor = new ProfileEditorDialog(profile))
+                using (var update = new UpdateAvailableDialog(new UpdateInfo { VersionText = "1.2.3.4", ReleaseNotes = "## Changes\n- Example" }))
+                using (var history = new UpdateAvailableDialog(null, "Offline"))
+                {
+                    Assert(window.Field<Button>("addProfileButton").Text == (russian ? "Добавить" : "Add"), locale);
+                    var workers = window.Field<ComboBox>("workerComboBox");
+                    Assert(workers.Text == (russian ? "Авто" : "Auto"), locale);
+                    workers.SelectedIndex = workers.Items.Count - 1;
+                    var count = window.Field<NumericUpDown>("customWorkerCount");
+                    Assert(count.Enabled && (int)window.Call("GetWorkerCount") == (int)count.Value, locale);
+                    workers.SelectedIndex = 2;
+                    Assert(!count.Enabled && (int)window.Call("GetWorkerCount") == 2, locale);
+                    var profiles = window.Field<ComboBox>("profileComboBox");
+                    var expected = russian ? "Почта 1280 JPG 85" : profile.Name;
+                    Assert(profiles.GetItemText(profile) == expected, locale);
+                    Assert(editor.Controls.Find("nameTextBox", true).Single().Text == expected, locale);
+                    profile.Name = "My profile";
+                    Assert(profiles.GetItemText(profile) == profile.Name, "Renamed profile was translated.");
+                    Assert(update.Text == (russian ? "Доступно обновление" : "Update Available"), locale);
+                    var caption = russian ? "Список изменений" : "Changelog";
+                    Assert(window.Field<TableLayoutPanel>("sidebarPanel").Controls.OfType<LinkLabel>()
+                        .Any(link => link.Text == caption), locale);
+                    var notes = update.Controls[0].Controls.OfType<TextBox>().Single();
+                    Assert(notes.ReadOnly && notes.Multiline && notes.Text.Contains("• Example") &&
+                        update.AcceptButton.DialogResult == DialogResult.OK, "Missing release notes or install action.");
+                    Assert(history.AcceptButton == null && !history.Controls[0].Controls.OfType<TextBox>().Any(),
+                        "Offline dialog offered an update or showed old notes.");
+                    var status = window.Field<LinkLabel>("statusLabel");
+                    window.Call("ShowUpdateStatus", "1.2.3.4");
+                    Assert(status.Text.Substring(status.Links[0].Start) == caption, "Missing update status link.");
+                    window.Call("SetStatus", "Next status");
+                    Assert(status.Links.Count == 0, "Old link remained active.");
+                    var card = window.AddCards(1).Single();
+                    Assert(card.Controls.OfType<Label>().Any(label => label.Text == (russian ? "Готово" : "Done")), locale);
+                }
+            }
+        }
+        finally { CultureInfo.CurrentUICulture = original; }
+    }
+
     public static void TestOpenFailures()
     {
         using (var window = new TestWindow())
@@ -208,7 +260,7 @@ internal static class CardInteractionTests
             File.Delete(outputPath);
             window.DoubleClickCard(cards[0]);
             window.PressKey(Keys.Enter);
-            Assert(window.OpenedFiles.Count == 0 && window.Field<Label>("statusLabel").Text.Contains("no longer available"),
+            Assert(window.OpenedFiles.Count == 0 && window.Field<Label>("statusLabel").Text == UiText.MissingOutput + outputPath,
                 "A missing output did not report a recoverable error.");
             window.DoubleClickCard(cards[1]);
             window.PressKey(Keys.Enter);

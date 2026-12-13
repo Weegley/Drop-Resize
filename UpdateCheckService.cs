@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
 using System.Text.RegularExpressions;
+using System.Web.Script.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -11,7 +14,8 @@ namespace DropResize
 {
     public class UpdateCheckService
     {
-        private const string LatestReleaseApiUrl = "https://api.github.com/repos/Weegley/Drop-Resize/releases/latest";
+        private const string ReleasesUrl = "https://api.github.com/repos/Weegley/Drop-Resize/releases";
+        private const string LatestReleaseApiUrl = ReleasesUrl + "/latest";
         private const string UpdateApiUrlOverrideVariable = "DROPRESIZE_UPDATE_API_URL";
         private static readonly HttpClient Client = CreateClient();
 
@@ -19,7 +23,43 @@ namespace DropResize
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
 
-            using (var request = new HttpRequestMessage(HttpMethod.Get, GetLatestReleaseApiUrl()))
+            var installed = Installation.IsInstalled(Assembly.GetExecutingAssembly().Location);
+            var url = installed ? LatestReleaseApiUrl : GetLatestReleaseApiUrl();
+            var latest = ParseLatestRelease(await GetJsonAsync(url, cancellationToken).ConfigureAwait(false), installed);
+            var current = GetCurrentVersion();
+            // GitHub may expose a release before both assets have finished uploading.
+            if (latest.Version <= current || latest.DownloadUrl == null) return null;
+
+            var history = new Dictionary<Version, string> { [latest.Version] = latest.ReleaseNotes };
+            if (url == LatestReleaseApiUrl)
+            {
+                try
+                {
+                    for (int page = 1; ; page++)
+                    {
+                        var json = await GetJsonAsync(ReleasesUrl + "?per_page=100&page=" + page, cancellationToken)
+                            .ConfigureAwait(false);
+                        var count = AddReleases(history, json);
+                        if (count < 100 || history.ContainsKey(current)) break;
+                    }
+                }
+                catch (Exception ex) when (ex is HttpRequestException || ex is OperationCanceledException ||
+                    ex is ArgumentException || ex is InvalidOperationException)
+                {
+                    // History is optional. Keep the verified update and its own description.
+                    cancellationToken.ThrowIfCancellationRequested();
+                    latest.ReleaseNotes = UiText.PartialNotes + "\n\n" +
+                        ChangesSince(new Dictionary<Version, string> { [latest.Version] = latest.ReleaseNotes }, current, latest.Version);
+                    return latest;
+                }
+            }
+            latest.ReleaseNotes = ChangesSince(history, current, latest.Version);
+            return latest;
+        }
+
+        private static async Task<string> GetJsonAsync(string url, CancellationToken cancellationToken)
+        {
+            using (var request = new HttpRequestMessage(HttpMethod.Get, url))
             {
                 request.Headers.TryAddWithoutValidation("User-Agent", "DropResize");
                 request.Headers.TryAddWithoutValidation("Accept", "application/vnd.github+json");
@@ -28,18 +68,59 @@ namespace DropResize
                 {
                     response.EnsureSuccessStatusCode();
 
-                    var json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                    var latest = ParseLatestRelease(json);
-                    var current = GetCurrentVersion();
-
-                    if (latest.Version <= current)
-                    {
-                        return null;
-                    }
-
-                    return latest;
+                    return await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                 }
             }
+        }
+
+        internal static int AddReleases(Dictionary<Version, string> history, string json)
+        {
+            var releases = new JavaScriptSerializer().Deserialize<Release[]>(json) ?? new Release[0];
+            foreach (var release in releases)
+            {
+                Version version;
+                if (!release.draft && !release.prerelease &&
+                    Version.TryParse(release.tag_name?.TrimStart('v', 'V'), out version))
+                    history[version] = release.body;
+            }
+            return releases.Length;
+        }
+
+        internal static string ChangesSince(Dictionary<Version, string> history, Version current, Version latest)
+        {
+            // Builds of the same base version can repeat earlier changelog bullets.
+            // Read oldest first to attribute each change to the first build that shipped it.
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var sections = new List<string>();
+            string previousBase = null;
+            foreach (var version in history.Keys.Where(v => v <= latest && v.Build >= 0).OrderBy(v => v))
+            {
+                var baseVersion = version.ToString(3);
+                if (previousBase != baseVersion) seen.Clear();
+                previousBase = baseVersion;
+                var lines = new List<string>();
+                int skipHeadingLevel = 0;
+                foreach (var line in (history[version] ?? "").Split('\n').Select(s => s.TrimEnd()))
+                {
+                    // Older GitHub bodies may mix website notes and generated PR lists with app changes.
+                    if (line.StartsWith("#"))
+                    {
+                        int level = line.TakeWhile(c => c == '#').Count();
+                        if (skipHeadingLevel != 0 && level > skipHeadingLevel) continue;
+                        skipHeadingLevel = Regex.IsMatch(line, @"^#+\s+(Web(site)?|GitHub Pages|SEO|Site|Сайт|What's Changed)\b",
+                            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) ? level : 0;
+                    }
+                    if (skipHeadingLevel != 0) continue;
+                    if (Regex.IsMatch(line, @"^#{1,6}\s+(v?\d+(\.\d+){1,3}|Changes|What's Changed)\s*$") ||
+                        line.StartsWith("**Full Changelog**")) continue;
+                    if (Regex.IsMatch(line, @"^[-*] ") && !seen.Add(line)) continue;
+                    if (version > current) lines.Add(line);
+                }
+                var body = string.Join("\n", lines).Trim();
+                if (body.Length > 0) sections.Add("v" + version + "\n" + body);
+            }
+            sections.Reverse();
+            return string.Join("\n\n", sections);
         }
 
         private static HttpClient CreateClient()
@@ -66,66 +147,46 @@ namespace DropResize
                 : Assembly.GetExecutingAssembly().GetName().Version;
         }
 
-        private static UpdateInfo ParseLatestRelease(string json)
+        private sealed class Release
         {
-            var tagName = ReadJsonString(json, "tag_name");
-            var releaseUrl = ReadJsonString(json, "html_url");
-            var downloadUrl = ReadDownloadUrl(json);
+            public string tag_name { get; set; }
+            public string html_url { get; set; }
+            public string body { get; set; }
+            public bool draft { get; set; }
+            public bool prerelease { get; set; }
+            public Asset[] assets { get; set; }
+        }
 
-            if (string.IsNullOrWhiteSpace(tagName))
-            {
-                throw new InvalidOperationException("GitHub release response does not contain tag_name.");
-            }
+        private sealed class Asset
+        {
+            public string browser_download_url { get; set; }
+            public string digest { get; set; }
+        }
 
-            var versionText = tagName.Trim();
-            if (versionText.StartsWith("v", StringComparison.OrdinalIgnoreCase))
-            {
-                versionText = versionText.Substring(1);
-            }
-
+        internal static UpdateInfo ParseLatestRelease(string json, bool installed)
+        {
+            var release = new JavaScriptSerializer().Deserialize<Release>(json);
             Version version;
-            if (!Version.TryParse(versionText, out version))
-            {
-                throw new InvalidOperationException("GitHub release version is invalid: " + tagName);
-            }
+            if (!Version.TryParse(release?.tag_name?.TrimStart('v', 'V'), out version))
+                throw new InvalidOperationException(UiText.InvalidRelease);
+
+            var package = installed ? Installation.SetupName : Installation.PortableName;
+            var asset = Array.Find(release.assets ?? new Asset[0], item =>
+                item.browser_download_url?.EndsWith("/" + package, StringComparison.OrdinalIgnoreCase) == true);
+            if (installed && asset != null && asset.browser_download_url !=
+                "https://github.com/Weegley/Drop-Resize/releases/download/v" + version + "/" + package)
+                throw new InvalidOperationException(UiText.InvalidUrl);
 
             return new UpdateInfo
             {
                 Version = version,
-                VersionText = versionText,
-                ReleaseUrl = releaseUrl,
-                DownloadUrl = downloadUrl
+                VersionText = version.ToString(),
+                ReleaseUrl = release.html_url,
+                ReleaseNotes = release.body,
+                DownloadUrl = asset?.browser_download_url,
+                UseInstaller = installed,
+                InstallerDigest = installed ? asset?.digest : null
             };
-        }
-
-        private static string ReadJsonString(string json, string propertyName)
-        {
-            var pattern = "\"" + Regex.Escape(propertyName) + "\"\\s*:\\s*\"(?<value>(?:\\\\.|[^\"])*)\"";
-            var match = Regex.Match(json, pattern);
-            return match.Success ? Regex.Unescape(match.Groups["value"].Value) : null;
-        }
-
-        private static string ReadDownloadUrl(string json)
-        {
-            var pattern = "\"browser_download_url\"\\s*:\\s*\"(?<value>(?:\\\\.|[^\"])*)\"";
-            var matches = Regex.Matches(json, pattern);
-            string firstUrl = null;
-
-            foreach (Match match in matches)
-            {
-                var url = Regex.Unescape(match.Groups["value"].Value);
-                if (firstUrl == null)
-                {
-                    firstUrl = url;
-                }
-
-                if (url.EndsWith("DropResize-Windows.zip", StringComparison.OrdinalIgnoreCase))
-                {
-                    return url;
-                }
-            }
-
-            return firstUrl;
         }
     }
 }

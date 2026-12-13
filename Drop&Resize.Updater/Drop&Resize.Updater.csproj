@@ -37,6 +37,9 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="..\Installation.cs">
+      <Link>Installation.cs</Link>
+    </Compile>
     <Compile Include="..\UpdateWorkspace.cs">
       <Link>UpdateWorkspace.cs</Link>
     </Compile>

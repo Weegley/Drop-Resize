@@ -23,7 +23,7 @@ namespace DropResize.Updater
                 return 1;
             }
 
-            var sourceDirectory = args[1];
+            var source = args[1];
             var targetDirectory = args[2];
             var executablePath = args[3];
             var updateRoot = args[4];
@@ -32,7 +32,7 @@ namespace DropResize.Updater
             {
                 // Reject an unrelated cleanup path or an installation inside the download workspace.
                 if (!UpdateWorkspace.IsUpdateDirectory(updateRoot) ||
-                    !UpdateWorkspace.ContainsPath(updateRoot, sourceDirectory) ||
+                    !UpdateWorkspace.ContainsPath(updateRoot, source) ||
                     UpdateWorkspace.ContainsPath(updateRoot, targetDirectory) ||
                     !UpdateWorkspace.ContainsPath(targetDirectory, executablePath)) return 1;
             }
@@ -40,10 +40,26 @@ namespace DropResize.Updater
 
             try
             {
-                if (!Directory.Exists(sourceDirectory) || !Directory.Exists(targetDirectory))
+                if (!Directory.Exists(targetDirectory))
                     throw new DirectoryNotFoundException("The update source or installation directory is missing.");
+                // Do not let a concurrent install/uninstall switch the update channel.
+                if (Installation.IsInstalled(executablePath))
+                {
+                    if (!string.Equals(source, Path.Combine(updateRoot, Installation.SetupName), StringComparison.OrdinalIgnoreCase))
+                        return 1;
+                    using (var app = GetRunningProcess(processId))
+                        if (app != null && !app.WaitForExit(GracefulCloseTimeoutMilliseconds)) return 1;
+                    if (!Installation.IsInstalled(executablePath)) return 1;
+                    using (var setup = Process.Start(new ProcessStartInfo(source, "/PORTABLE=0") { UseShellExecute = false }))
+                    {
+                        setup.WaitForExit();
+                        return setup.ExitCode;
+                    }
+                }
+                if (!Directory.Exists(source)) return 1;
                 CloseMainProcess(processId);
-                CopyDirectory(sourceDirectory, targetDirectory);
+                if (Installation.IsInstalled(executablePath)) return 1;
+                CopyDirectory(source, targetDirectory);
                 StartApplication(executablePath);
                 return 0;
             }
@@ -55,6 +71,12 @@ namespace DropResize.Updater
             {
                 UpdateWorkspace.TryDelete(updateRoot);
             }
+        }
+
+        private static Process GetRunningProcess(int processId)
+        {
+            try { return Process.GetProcessById(processId); }
+            catch (ArgumentException) { return null; }
         }
 
         private static void CloseMainProcess(int processId)

@@ -35,7 +35,7 @@ namespace DropResize
             this.checkUpdatesCheckBox = new System.Windows.Forms.CheckBox();
             this.cardsPanel = new DropResize.SelectableFlowLayoutPanel();
             this.instructionLabel = new System.Windows.Forms.Label();
-            this.statusLabel = new System.Windows.Forms.Label();
+            this.statusLabel = new System.Windows.Forms.LinkLabel();
             this.processingOverlay = new System.Windows.Forms.Panel();
             this.processingBox = new System.Windows.Forms.Panel();
             this.processingLabel = new System.Windows.Forms.Label();
@@ -427,7 +427,7 @@ namespace DropResize
         private System.Windows.Forms.CheckBox checkUpdatesCheckBox;
         private SelectableFlowLayoutPanel cardsPanel;
         private System.Windows.Forms.Label instructionLabel;
-        private System.Windows.Forms.Label statusLabel;
+        private System.Windows.Forms.LinkLabel statusLabel;
         private System.Windows.Forms.Panel processingOverlay;
         private System.Windows.Forms.Panel processingBox;
         private System.Windows.Forms.Label processingLabel;

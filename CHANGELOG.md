@@ -1,4 +1,22 @@
-## v1.2.2
+## v1.3.0
+
+### What's new
+
+- **Windows installer.** Install Drop&Resize for your account without administrator rights. Choose a folder, get a Start menu shortcut and optionally add a desktop shortcut. Uninstalling keeps your profiles and settings.
+- **Portable mode.** Keep using `DropResize-Windows.zip` or choose **Unpack portable** in `DropResize-Setup.exe`. Both downloads contain the same application. Portable extraction creates no shortcuts or uninstall entry.
+- **Russian interface.** Drop&Resize automatically uses Russian when the Windows display language is Russian. Other languages use English. Custom profile names stay unchanged.
+- **Update preview.** Open **Changelog** in the main window to see changes since your current version, including skipped releases. You can start the update from the same window.
+- **Updates preserve your installation type.** Installed copies verify the installer and update through Setup. Portable copies continue to update through the ZIP. Save your resized files before updating.
+
+### Что нового
+
+- **Установщик для Windows.** Приложение можно установить без прав администратора. Выберите папку и при желании добавьте ярлык на рабочий стол. Ярлык в меню «Пуск» создаётся автоматически. При удалении программы профили и настройки сохраняются.
+- **Portable.** Распакуйте ZIP или выберите «Распаковать portable» в установщике. В обоих вариантах один и тот же EXE. Распаковка не создаёт ярлыков и записи в списке установленных приложений.
+- **Русский интерфейс.** Если язык интерфейса Windows русский, программа запускается на русском. В остальных случаях используется английский. Пользовательские названия профилей сохраняются.
+- **Список изменений.** В главном окне можно посмотреть изменения с вашей версии, включая пропущенные выпуски, и сразу запустить обновление.
+- **Обновления.** Установленная копия проверяет установщик и обновляется через него. Portable по-прежнему обновляется через ZIP. Перед обновлением сохраните готовые файлы.
+
+## v1.2.2.21
 
 ### Changes
 

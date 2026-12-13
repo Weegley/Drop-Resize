@@ -15,7 +15,7 @@ namespace DropResize
                 {
                     var externalPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, executableName);
                     if (File.Exists(externalPath)) return externalPath;
-                    throw new FileNotFoundException("Embedded executable was not found: " + executableName);
+                    throw new FileNotFoundException(UiText.MissingTool + executableName);
                 }
 
                 string contentHash;

@@ -143,12 +143,12 @@ namespace DropResize
             }
 
             detailsLabel.Text =
-                "Original: " + Result.OriginalWidth + " x " + Result.OriginalHeight + Environment.NewLine +
-                "Output: " + Result.OutputWidth + " x " + Result.OutputHeight + Environment.NewLine +
-                "Input: " + FormatBytes(Result.OriginalFileSize) + Environment.NewLine +
-                "Output: " + FormatBytes(Result.OutputFileSize);
+                UiText.Original + Result.OriginalWidth + " x " + Result.OriginalHeight + Environment.NewLine +
+                UiText.Output + Result.OutputWidth + " x " + Result.OutputHeight + Environment.NewLine +
+                UiText.Input + FormatBytes(Result.OriginalFileSize) + Environment.NewLine +
+                UiText.Output + FormatBytes(Result.OutputFileSize);
 
-            statusLabel.Text = Result.Success ? "Done" : "Error: " + Result.ErrorMessage;
+            statusLabel.Text = Result.Success ? UiText.Done : UiText.Error + Result.ErrorMessage;
         }
 
         private static Image LoadThumbnail(string path)
@@ -168,15 +168,15 @@ namespace DropResize
         {
             if (bytes < 1024)
             {
-                return bytes + " B";
+                return bytes + UiText.Bytes;
             }
 
             if (bytes < 1024 * 1024)
             {
-                return (bytes / 1024.0).ToString("0.0") + " KB";
+                return (bytes / 1024.0).ToString("0.0") + UiText.Kilobytes;
             }
 
-            return (bytes / 1024.0 / 1024.0).ToString("0.0") + " MB";
+            return (bytes / 1024.0 / 1024.0).ToString("0.0") + UiText.Megabytes;
         }
 
         private void WireMouseEvents(Control control)

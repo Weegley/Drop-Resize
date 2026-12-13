@@ -122,6 +122,110 @@ internal static class UpdateCleanupTests
         throw new Exception("Expected an update failure.");
     }
 
+    public static void TestChangesSince()
+    {
+        var history = new Dictionary<Version, string>();
+        UpdateCheckService.AddReleases(history, "[" +
+            "{\"tag_name\":\"v1.2.2.10\",\"body\":\"## v1.2.2\\n### Changes\\n- Previous\\n- First\\n- Second\\n**Full Changelog**: url\"}," +
+            "{\"tag_name\":\"v1.2.2.8\",\"body\":\"- Previous\"}," +
+            "{\"tag_name\":\"v1.2.2.9\",\"body\":\"- First\"}," +
+            "{\"tag_name\":\"v1.2.3.11\",\"body\":\"- Future\"}," +
+            "{\"tag_name\":\"v1.2.2.7\",\"prerelease\":true,\"body\":\"- Preview\"}," +
+            "{\"tag_name\":\"v1.2.2.6\",\"draft\":true,\"body\":\"- Draft\"}," +
+            "{\"tag_name\":\"bogus\",\"body\":\"- Invalid\"}]");
+        var current = new Version("1.2.2.8");
+        var latest = new Version("1.2.2.10");
+        Assert(history.Count == 4 && UpdateCheckService.ChangesSince(history, current, latest) ==
+            "v1.2.2.10\n- Second\n\nv1.2.2.9\n- First", "Wrong release range, ordering or duplicate changes.");
+        Assert(UpdateCheckService.ChangesSince(history, latest, latest) == "", "Installed notes shown again.");
+        Assert(UpdateCheckService.ChangesSince(history, new Version("1.2.1.5"), latest)
+            .EndsWith("v1.2.2.8\n- Previous"), "Skipped base version missing.");
+        history[latest] = "## Website — 2026-12-12\n### Changes\n- Site only\n## v1.2.2\n" +
+            "### Changes\n- Web profile fixed\n### Web\n- SEO only\n## What's Changed\n- Update README";
+        Assert(UpdateCheckService.ChangesSince(history, new Version("1.2.2.9"), latest) ==
+            "v1.2.2.10\n- Web profile fixed", "Website or generated notes leaked into app changes.");
+    }
+
+    public static void TestReleaseChannels()
+    {
+        var directory = Installation();
+        var executable = Path.Combine(directory, "Drop&Resize.exe");
+        Assert(DropResize.Installation.MatchesRegistration(executable, directory.ToUpperInvariant() + "\\"),
+            "Custom install path was not recognized.");
+        Assert(!DropResize.Installation.MatchesRegistration(executable, null) &&
+            !DropResize.Installation.MatchesRegistration(executable, artifactsRoot), "Portable copy matched another installation.");
+
+        const string prefix = "https://github.com/Weegley/Drop-Resize/releases/download/v1.2.2.22/";
+        const string setup = "{\"browser_download_url\":\"" + prefix + "DropResize-Setup.exe\",\"digest\":\"sha256:a\"}";
+        const string zip = "{\"browser_download_url\":\"" + prefix + "DropResize-Windows.zip\"}";
+        Func<string, bool, UpdateInfo> parse = (assets, installed) => UpdateCheckService.ParseLatestRelease(
+            "{\"tag_name\":\"v1.2.2.22\",\"assets\":[" + assets + "]}", installed);
+        foreach (var assets in new[] { setup + "," + zip, zip + "," + setup })
+        {
+            var installed = parse(assets, true);
+            Assert(installed.UseInstaller && installed.DownloadUrl == prefix + "DropResize-Setup.exe" &&
+                installed.InstallerDigest == "sha256:a", "Setup metadata lost.");
+            Assert(parse(assets, false).DownloadUrl == prefix + "DropResize-Windows.zip", "Wrong portable asset.");
+        }
+        Assert(parse(zip, true).DownloadUrl == null && parse(setup, false).DownloadUrl == null,
+            "Missing asset caused a cross-channel update.");
+        Assert(ExpectFailure(() => parse(setup.Replace("Weegley", "Other"), true)) is InvalidOperationException,
+            "Unexpected installer URL accepted.");
+    }
+
+    public static void TestInstallerIdentity()
+    {
+        var path = typeof(AutoUpdateService).Assembly.Location;
+        var update = new UpdateInfo { Version = new Version(FileVersionInfo.GetVersionInfo(path).FileVersion) };
+        Assert(ExpectFailure(() => AutoUpdateService.VerifyInstaller(path, update)) is InvalidDataException,
+            "Missing digest accepted.");
+        using (var hash = System.Security.Cryptography.SHA256.Create())
+            update.InstallerDigest = "sha256:" + BitConverter.ToString(hash.ComputeHash(File.ReadAllBytes(path))).Replace("-", "");
+        AutoUpdateService.VerifyInstaller(path, update);
+        update.Version = new Version(0, 0);
+        Assert(ExpectFailure(() => AutoUpdateService.VerifyInstaller(path, update)) is InvalidDataException,
+            "Unexpected file version accepted.");
+    }
+
+    public static void TestSetupHandoff(string installer)
+    {
+        var bytes = File.ReadAllBytes(installer);
+        var version = FileVersionInfo.GetVersionInfo(installer).FileVersion.Trim();
+        string digest;
+        using (var hash = System.Security.Cryptography.SHA256.Create())
+            digest = BitConverter.ToString(hash.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
+        var prefix = "https://github.com/Weegley/Drop-Resize/releases/download/v" + version + "/";
+        var json = "{\"tag_name\":\"v" + version + "\",\"assets\":[{\"browser_download_url\":\"" +
+            prefix + "DropResize-Windows.zip\"},{\"browser_download_url\":\"" + prefix +
+            "DropResize-Setup.exe\",\"digest\":\"sha256:" + digest + "\"}]}";
+        var update = UpdateCheckService.ParseLatestRelease(json, true);
+        var before = Downloads(update);
+        string workspace = null;
+        try
+        {
+            using (var client = Client(bytes))
+            {
+                var service = Service(client, (helper, source, target, executable, root) => {
+                    workspace = root;
+                    Assert(source == Path.Combine(root, "DropResize-Setup.exe") &&
+                        File.ReadAllBytes(source).SequenceEqual(bytes), "Wrong Setup at handoff.");
+                    Assert(DropResize.Installation.IsInstalled(executable), "Target is not installed.");
+                });
+                service.DownloadAndStartUpdateAsync(update, null, CancellationToken.None).GetAwaiter().GetResult();
+                Assert(Directory.Exists(workspace), "Missing Setup workspace.");
+            }
+        }
+        finally { if (workspace != null) UpdateWorkspace.TryDelete(workspace); }
+        bytes[0] ^= 1;
+        using (var client = Client(bytes))
+        {
+            var failure = ExpectFailure(() => Service(client).DownloadAndStartUpdateAsync(update, null,
+                CancellationToken.None).GetAwaiter().GetResult());
+            Assert(failure is InvalidDataException && Downloads(update).SetEquals(before),
+                "Corrupted installer was accepted or left behind.");
+        }
+    }
+
     public static void TestDownloadHandoff()
     {
         var update = Update();
@@ -186,7 +290,7 @@ internal static class UpdateCleanupTests
 
     public static void TestDownloadCancellation()
     {
-        foreach (var stage in new[] { "Downloading update...", "Preparing update...", "Restarting to apply update..." })
+        foreach (var stage in new[] { UiText.Downloading, UiText.PreparingUpdate, UiText.Restarting })
         using (var cancellation = new CancellationTokenSource())
         using (var client = Client(Package()))
         {

@@ -189,7 +189,7 @@ namespace DropResize
                 // A queued Exited callback may run after Dispose, including when Start fails.
                 // Only signal here; read ExitCode while the Process is still owned by this method.
                 process.Exited += (sender, args) => workerExited.TrySetResult(true);
-                if (!process.Start()) throw new InvalidOperationException("Could not start image worker.");
+                if (!process.Start()) throw new InvalidOperationException(UiText.WorkerFailed);
                 var standardError = process.StandardError.ReadToEndAsync();
                 try
                 {
@@ -206,7 +206,7 @@ namespace DropResize
                             cancellationToken.ThrowIfCancellationRequested();
                             if (line.StartsWith(WorkerProtocol.ResultPrefix, StringComparison.Ordinal))
                             {
-                                if (++receivedResultCount > expectedResults) throw new InvalidDataException("Worker returned extra results.");
+                                if (++receivedResultCount > expectedResults) throw new InvalidDataException(UiText.ExtraResults);
                                 var result = WorkerProtocol.ReadResultLine(line);
                                 // Successful callbacks take ownership of the preview; rejected results must be disposed here.
                                 try { resultReceived(result); }
@@ -220,11 +220,11 @@ namespace DropResize
                         if (exitCode != 0)
                         {
                             throw new InvalidOperationException(string.IsNullOrWhiteSpace(errorText)
-                                ? "Worker exited with code " + exitCode + "." : errorText.Trim());
+                                ? UiText.ExitCode + exitCode + "." : errorText.Trim());
                         }
                         if (receivedResultCount != expectedResults)
                         {
-                            throw new InvalidDataException("Worker exited before returning all image results.");
+                            throw new InvalidDataException(UiText.MissingResults);
                         }
                     }
                 }

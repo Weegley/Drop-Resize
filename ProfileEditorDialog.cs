@@ -10,9 +10,20 @@ namespace DropResize
             InitializeComponent();
 
             Profile = profile.Clone();
-            Text = profile.IsBuiltIn ? "Edit Built-in Profile" : "Edit Profile";
+            Text = profile.IsBuiltIn ? UiText.EditBuiltIn : UiText.EditProfile;
 
-            nameTextBox.Text = Profile.Name;
+            if (UiText.Russian)
+            {
+                nameLabel.Text = "Название";
+                maxWidthLabel.Text = "Макс. ширина";
+                maxHeightLabel.Text = "Макс. высота";
+                jpegQualityLabel.Text = "Качество JPEG";
+                outputFormatLabel.Text = "Формат";
+                suffixLabel.Text = "Суффикс";
+                doNotEnlargeBox.Text = "Не увеличивать мелкие фото";
+                cancelButton.Text = "Отмена";
+            }
+            nameTextBox.Text = UiText.ProfileName(Profile);
             maxWidthBox.Value = Math.Max(maxWidthBox.Minimum, Math.Min(maxWidthBox.Maximum, Profile.MaxWidth));
             maxHeightBox.Value = Math.Max(maxHeightBox.Minimum, Math.Min(maxHeightBox.Maximum, Profile.MaxHeight));
             jpegQualityBox.Value = Math.Max(
@@ -34,7 +45,7 @@ namespace DropResize
                 if (string.IsNullOrWhiteSpace(nameTextBox.Text))
                 {
                     MessageBox.Show(
-                        "Profile name is required.",
+                        UiText.MissingName,
                         "Drop&Resize",
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Warning);
@@ -43,7 +54,8 @@ namespace DropResize
                     return;
                 }
 
-                Profile.Name = nameTextBox.Text.Trim();
+                if (nameTextBox.Text.Trim() != UiText.ProfileName(Profile))
+                    Profile.Name = nameTextBox.Text.Trim();
                 Profile.MaxWidth = (int)maxWidthBox.Value;
                 Profile.MaxHeight = (int)maxHeightBox.Value;
                 Profile.JpegQuality = (long)jpegQualityBox.Value;

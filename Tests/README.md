@@ -8,7 +8,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Tests\RunTests.ps1 -Config
 ```
 
 The script builds the test project and its application/worker references, samples
-system CPU utilization, then runs 39 test groups on small images, result cards, and updates. The script uses
+system CPU utilization, then runs 43 test groups on small images, Russian and English UI, result cards, and updates. The script uses
 Idle priority and one available logical CPU; child workers inherit the affinity.
 Generated inputs and outputs are retained in an isolated `tmp/tests-*` directory
 for inspecting failures. No visible application window is opened.
@@ -42,3 +42,9 @@ under a process-local TEMP override.
 Startup cleanup is checked while an older helper finishes deleting its download.
 
 This suite does not run large-image stress tests or verify interactive drag-and-drop.
+
+## Installer tests
+
+After [building both packages](../Build/README.md), run `Tests\TestInstaller.ps1 -Installer .\output\DropResize-Setup.exe` under a test account. Keep the matching ZIP alongside Setup. The test creates a real per-user installation and removes it afterwards. It refuses to replace an existing registration, shortcut or installation directory. Logs and extracted test files stay under `tmp\is-*`.
+
+The test checks fresh and side-by-side portable extraction against the ZIP, busy and nonempty destinations, registration, shortcuts, image processing and update selection in both modes. It also checks Setup handoff, a corrupt download and silent uninstall. By default it reinstalls the same version. Pass `-PreviousInstaller` with an older Setup to test version changes and downgrade rejection.
