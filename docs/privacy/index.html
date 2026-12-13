@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy policy — Drop&amp;Resize</title>
+  <meta name="description" content="Drop&amp;Resize processes your images on your Windows PC.">
+  <link rel="canonical" href="https://weegley.github.io/Drop-Resize/privacy/">
+  <link rel="alternate" hreflang="en" href="https://weegley.github.io/Drop-Resize/privacy/">
+  <link rel="alternate" hreflang="ru" href="https://weegley.github.io/Drop-Resize/ru/privacy/">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="icon" href="../assets/icon.png">
+  <style>
+    .wrap { max-width: 760px; overflow-wrap: anywhere; }
+    main { padding-block: 36px; }
+    h1 { font-size: clamp(1.8rem,5vw,2.8rem); }
+    h2 { font-size: 1.4rem; margin: 32px 0 12px; }
+    .intro { font-size: 1.1rem; padding: 20px; border-radius: 8px; background: var(--soft); }
+  </style>
+</head>
+<body>
+  <header class="site-header wrap">
+    <a class="brand" href="../"><img src="../assets/icon.png" width="32" height="32" alt="">Drop&amp;Resize</a>
+    <a href="../ru/privacy/" lang="ru">Русский</a>
+  </header>
+  <main class="wrap">
+    <time datetime="2026-12-13">Updated 13 December 2026</time>
+    <h1>Privacy policy</h1>
+    <p class="intro">Drop&amp;Resize processes your images on your Windows PC. The app does not send your images, file names or profiles to Weegley. It has no accounts, ads, analytics or tracking identifiers.</p>
+    <h2>Images and temporary files</h2>
+    <p>When you drop files into the app, it reads their contents and paths to create previews and resized copies. Local worker processes receive the file paths and resize settings through temporary job files. The app does not overwrite the source images.</p>
+    <p>Job files are normally removed when processing finishes. Results stay in the Windows temporary folder until you start another batch or close the app. A crash or a locked file may leave copies behind. With all instances closed, you can remove leftover batch folders under <code>%TEMP%\Drop&amp;Resize</code>. Copies you save elsewhere remain until you delete them.</p>
+    <h2>Settings on your PC</h2>
+    <p>The app stores profiles and your last selection in XML files under <code>%APPDATA%\Drop&amp;Resize</code>. Windows also stores preferences such as window size in your user profile. The Store edition may use Windows’ private app storage instead. Files rely on Windows access permissions. Drop&amp;Resize does not add its own encryption.</p>
+    <p>You can edit or delete custom profiles and reset built-in profiles in the app. Removing a desktop installation may leave these preferences in place. To clear desktop profiles, close the app and remove its profiles.xml and settings.xml files. This affects other desktop copies using the same files.</p>
+    <h2>Network access and sharing</h2>
+    <p>The Microsoft Store edition uses Store updates and does not check GitHub. Installation and updates are covered by the <a href="https://privacy.microsoft.com/privacystatement">Microsoft Privacy Statement</a>.</p>
+    <p>Desktop installer and portable editions can contact GitHub to check versions, display release notes and download updates. GitHub receives normal request information such as your IP address and the requested URL. Turn off “Check for updates” to stop automatic checks. Opening the changelog can still request release information.</p>
+    <p>Opening a result passes it to your chosen viewer. Dragging it into another app or a synced folder shares a copy with that destination. Its own privacy practices apply.</p>
+    <h2>Website and questions</h2>
+    <p>This site uses GitHub Pages without added analytics. GitHub also hosts our releases and support forum. See the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy Statement</a>.</p>
+    <p>For privacy questions, contact Weegley through <a href="https://github.com/Weegley/Drop-Resize/issues">GitHub Issues</a>. Posts are public. Please omit personal data, private images and local file paths.</p>
+  </main>
+  <footer class="site-footer wrap"><a href="../">Drop&amp;Resize</a><span>Weegley</span></footer>
+</body>
+</html>

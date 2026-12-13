@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Политика конфиденциальности — Drop&amp;Resize</title>
+  <meta name="description" content="Drop&amp;Resize обрабатывает изображения на вашем компьютере с Windows.">
+  <link rel="canonical" href="https://weegley.github.io/Drop-Resize/ru/privacy/">
+  <link rel="alternate" hreflang="en" href="https://weegley.github.io/Drop-Resize/privacy/">
+  <link rel="alternate" hreflang="ru" href="https://weegley.github.io/Drop-Resize/ru/privacy/">
+  <link rel="stylesheet" href="../../style.css">
+  <link rel="icon" href="../../assets/icon.png">
+  <style>
+    .wrap { max-width: 760px; overflow-wrap: anywhere; }
+    main { padding-block: 36px; }
+    h1 { font-size: clamp(1.8rem,5vw,2.8rem); }
+    h2 { font-size: 1.4rem; margin: 32px 0 12px; }
+    .intro { font-size: 1.1rem; padding: 20px; border-radius: 8px; background: var(--soft); }
+  </style>
+</head>
+<body>
+  <header class="site-header wrap">
+    <a class="brand" href="../"><img src="../../assets/icon.png" width="32" height="32" alt="">Drop&amp;Resize</a>
+    <a href="../../privacy/" lang="en">English</a>
+  </header>
+  <main class="wrap">
+    <time datetime="2026-12-13">Обновлено 13 декабря 2026 года</time>
+    <h1>Политика конфиденциальности</h1>
+    <p class="intro">Drop&amp;Resize обрабатывает изображения на вашем компьютере с Windows. Программа не отправляет фотографии, имена файлов или профили разработчику Weegley. В ней нет учётных записей, рекламы, аналитики и идентификаторов для отслеживания.</p>
+    <h2>Изображения и временные файлы</h2>
+    <p>Когда вы перетаскиваете файлы в окно, программа читает их содержимое и пути, чтобы создать миниатюры и копии нужного размера. Вспомогательные процессы на вашем компьютере получают пути к файлам и настройки обработки через временные файлы заданий. Исходники остаются без изменений.</p>
+    <p>Программа удаляет задания по завершении обработки, а временные копии — при запуске новой партии или закрытии окна. После сбоя или блокировки файлов часть копий может остаться. Закрыв все экземпляры программы, вы можете удалить оставшиеся папки партий из <code>%TEMP%\Drop&amp;Resize</code>. Сохранённые вами копии остаются в выбранной папке, пока вы их не удалите.</p>
+    <h2>Настройки на компьютере</h2>
+    <p>Программа хранит профили и последний выбор в XML-файлах в папке <code>%APPDATA%\Drop&amp;Resize</code>. Windows хранит параметры окна в профиле пользователя. Версия из Store может использовать отдельное хранилище приложения. Доступ к файлам регулирует Windows. Дополнительного шифрования в программе нет.</p>
+    <p>В программе можно изменить или удалить свои профили и сбросить встроенные. После удаления обычной версии настройки могут сохраниться. Чтобы очистить профили, закройте программу и удалите её файлы profiles.xml и settings.xml. Это затронет все копии, использующие эти файлы.</p>
+    <h2>Сетевые подключения и передача файлов</h2>
+    <p>Версия из Microsoft Store получает обновления через магазин и не проверяет GitHub. На установку и обновления распространяется <a href="https://privacy.microsoft.com/ru-ru/privacystatement">заявление о конфиденциальности Microsoft</a>.</p>
+    <p>Версии из установщика и ZIP могут обращаться к GitHub за информацией о версиях, списком изменений и файлами обновлений. При этом GitHub получает стандартные данные запроса, включая IP-адрес и запрошенный URL. Чтобы отключить автоматическую проверку, снимите флажок «Проверять обновления». При открытии списка изменений программа всё равно может обратиться к GitHub.</p>
+    <p>При открытии результата файл передаётся выбранному приложению для просмотра. Если перетащить копию в другую программу или синхронизируемую папку, дальнейшая обработка зависит от настроек и правил этого приложения или сервиса.</p>
+    <h2>Сайт и обратная связь</h2>
+    <p>Сайт работает на GitHub Pages без добавленных средств аналитики. На GitHub также размещены выпуски программы и обсуждения вопросов пользователей. Подробнее в <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">политике конфиденциальности GitHub</a>.</p>
+    <p>Вопросы о конфиденциальности можно задать разработчику Weegley через <a href="https://github.com/Weegley/Drop-Resize/issues">GitHub Issues</a>. Сообщения видны всем. Не публикуйте личные данные, частные фотографии и пути к файлам на компьютере.</p>
+  </main>
+  <footer class="site-footer wrap"><a href="../">Drop&amp;Resize</a><span>Weegley</span></footer>
+</body>
+</html>
