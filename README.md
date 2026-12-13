@@ -1,6 +1,6 @@
 # Drop&Resize — Free Batch Image Resizer for Windows
 
-[![Build & Release Drop&Resize ](https://github.com/Weegley/Drop-Resize/actions/workflows/BuildAndReleaseDropResize.yml/badge.svg)](https://github.com/Weegley/Drop-Resize/actions/workflows/BuildAndReleaseDropResize.yml)
+[![Build status](https://github.com/Weegley/Drop-Resize/actions/workflows/BuildAndReleaseDropResize.yml/badge.svg)](https://github.com/Weegley/Drop-Resize/actions/workflows/BuildAndReleaseDropResize.yml)
 
 **[Download for Windows](https://github.com/Weegley/Drop-Resize/releases/latest/download/DropResize-Windows.zip)** · **[Website](https://weegley.github.io/Drop-Resize/)** · **[Русский](README_RU.md)**
 
