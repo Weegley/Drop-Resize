@@ -91,7 +91,7 @@ The worker selector controls the maximum number of simultaneous image processing
 
 Small previews are created during processing and sent to the UI with each result. Full output bitmaps are not retained by result cards.
 
-Both copies check the same GitHub Release. Portable copies update through the ZIP. An installed copy opens Setup after verifying its SHA-256 and version. Finish active batches before updating. The updater cleans downloaded files from `%TEMP%\DropResize\updates` after success, cancellation or failure.
+Both copies check the same GitHub Release. Portable copies update through the ZIP. An installed copy verifies the installer's SHA-256 and version and runs Setup silently. Both restart after a successful in-app update and restore the window position. Save your resized files before updating. The updater cleans downloaded files from `%TEMP%\DropResize\updates` after success, cancellation or failure.
 The empty `updates` and `DropResize` parent folders are removed once no downloads remain.
 
 Run functional regression tests with `powershell -NoProfile -ExecutionPolicy Bypass -File .\Tests\RunTests.ps1`. The runner reports CPU load and restricts itself and its child processes to one available logical CPU. It does not run large-image performance tests.

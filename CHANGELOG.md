@@ -1,3 +1,19 @@
+## v1.3.1
+
+### What's new
+
+- **Portable** now restores the window position, size and maximized state after an update in the same folder.
+- **Installed copies** now update silently when you click **Install** and restart automatically after a successful update.
+
+If you're updating from 1.3.0.22, you'll still see the setup wizard once. Silent updates start with the next update from 1.3.1.
+
+### Что нового
+
+- **Portable** теперь сохраняет положение и размер окна при обновлении в той же папке. Если окно было развёрнуто, оно снова откроется развёрнутым.
+- **Установленная версия** после нажатия «Установить» обновляется в тихом режиме и автоматически запускается после успешного обновления.
+
+При переходе с 1.3.0.22 мастер установки появится ещё один раз. Начиная с 1.3.1 следующие обновления будут проходить в тихом режиме.
+
 ## v1.3.0
 
 ### What's new

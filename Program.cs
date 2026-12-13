@@ -22,15 +22,13 @@ namespace DropResize
             using (var running = Installation.IsInstalled(application.Location)
                 ? new Mutex(false, "Weegley.DropResize.Installed") : null)
             {
-                if (running != null)
+                // .NET stores user.config per executable path and version, including portable copies.
+                var settings = Properties.Settings.Default;
+                if (settings.UpgradeRequired)
                 {
-                    var settings = Properties.Settings.Default;
-                    if (settings.UpgradeRequired)
-                    {
-                        settings.Upgrade();
-                        settings.UpgradeRequired = false;
-                        settings.Save();
-                    }
+                    settings.Upgrade();
+                    settings.UpgradeRequired = false;
+                    settings.Save();
                 }
                 Application.Run(new Form1());
             }

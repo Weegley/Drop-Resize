@@ -53,7 +53,7 @@ namespace DropResize
         internal static string Megabytes => Russian ? " МБ" : " MB";
 
         internal static string UpdateTitle => Russian ? "Доступно обновление" : "Update Available";
-        internal static string SetupPrompt => Russian ? "Сначала сохраните готовые файлы. Закрыть Drop&&Resize и запустить установщик?" : "Close Drop&&Resize and run Setup to update this installation? Save your resized files first.";
+        internal static string SetupPrompt => Russian ? "Сохраните готовые файлы. После нажатия «Установить» программа обновится в тихом режиме и запустится снова." : "Save your resized files. Click Install to update silently and restart Drop&&Resize automatically.";
         internal static string ZipPrompt => Russian ? "Обновите portable-версию сейчас или скачайте ZIP вручную." : "Install the portable update now, or download the ZIP manually.";
         internal static string Repository => Russian ? "Открыть репозиторий на GitHub" : "Open GitHub repository";
         internal static string Changelog => Russian ? "Список изменений" : "Changelog";

@@ -50,16 +50,24 @@ namespace DropResize.Updater
                     using (var app = GetRunningProcess(processId))
                         if (app != null && !app.WaitForExit(GracefulCloseTimeoutMilliseconds)) return 1;
                     if (!Installation.IsInstalled(executablePath)) return 1;
-                    using (var setup = Process.Start(new ProcessStartInfo(source, "/PORTABLE=0") { UseShellExecute = false }))
+                    // Only an update initiated inside the app should relaunch it. WinGet stays silent.
+                    var expectedVersion = FileVersionInfo.GetVersionInfo(source).FileVersion.Trim();
+                    const string options = "/PORTABLE=0 /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-";
+                    using (var setup = Process.Start(new ProcessStartInfo(source, options) { UseShellExecute = false }))
                     {
                         setup.WaitForExit();
-                        return setup.ExitCode;
+                        if (setup.ExitCode != 0) return setup.ExitCode;
                     }
+                    if (!Installation.IsInstalled(executablePath) ||
+                        FileVersionInfo.GetVersionInfo(executablePath).FileVersion.Trim() != expectedVersion) return 1;
                 }
-                if (!Directory.Exists(source)) return 1;
-                CloseMainProcess(processId);
-                if (Installation.IsInstalled(executablePath)) return 1;
-                CopyDirectory(source, targetDirectory);
+                else
+                {
+                    if (!Directory.Exists(source)) return 1;
+                    CloseMainProcess(processId);
+                    if (Installation.IsInstalled(executablePath)) return 1;
+                    CopyDirectory(source, targetDirectory);
+                }
                 StartApplication(executablePath);
                 return 0;
             }
