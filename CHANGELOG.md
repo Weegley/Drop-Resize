@@ -1,11 +1,3 @@
-## Website — 2026-12-12
-
-- Publish English and Russian GitHub Pages landing pages with a repository-hosted screenshot and a stable latest-release download link.
-- Add search descriptions, canonical and language links, social previews, SoftwareApplication structured data, and a sitemap.
-- Describe Drop&Resize as a fast, free, open-source alternative to QPR, TinyPic, and similar batch photo resizing tools.
-- Add a Russian README, update the English introduction, and exclude website edits from application releases.
-- Keep application behavior and BaseVersion unchanged.
-
 ## v1.2.2
 
 ### Changes
