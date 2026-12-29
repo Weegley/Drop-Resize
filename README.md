@@ -4,6 +4,8 @@
 
 **[Windows installer](https://github.com/Weegley/Drop-Resize/releases/latest/download/DropResize-Setup.exe)** (recommended) · **[Portable ZIP](https://github.com/Weegley/Drop-Resize/releases/latest/download/DropResize-Windows.zip)** · **[Website](https://weegley.github.io/Drop-Resize/)** · **[Русский](README_RU.md)**
 
+Guides: [How to batch resize photos on Windows](https://weegley.github.io/Drop-Resize/batch-photo-resize/).
+
 Drop&Resize is a fast, free, open-source batch image resizer for Windows — an alternative to QPR, TinyPic, and similar photo resizing tools. Resize multiple photos locally with drag and drop, reusable size profiles, and parallel processing.
 
 It is designed for a simple workflow: choose a resize profile, drag original images into the window, and drag the resized results back out to Explorer, Outlook, or another application.

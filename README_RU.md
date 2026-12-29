@@ -2,6 +2,8 @@
 
 **[Установщик для Windows](https://github.com/Weegley/Drop-Resize/releases/latest/download/DropResize-Setup.exe)** (рекомендуется) · **[Portable ZIP](https://github.com/Weegley/Drop-Resize/releases/latest/download/DropResize-Windows.zip)** · **[Сайт](https://weegley.github.io/Drop-Resize/ru/)** · **[English](README.md)**
 
+Руководства: [Как уменьшить размер сразу нескольких фотографий в Windows](https://weegley.github.io/Drop-Resize/ru/batch-photo-resize/).
+
 Drop&Resize — быстрый бесплатный open-source аналог QPR, TinyPic и других утилит для ресайза фотографий. Программа изменяет размер нескольких изображений за один раз: выберите профиль, перетащите фотографии в окно, а готовые файлы — в Проводник, Outlook или другое приложение.
 
 Обработка происходит локально на компьютере. Фотографии не отправляются в облако. Подписка и учётная запись не нужны. Исходный код открыт по [лицензии MIT](LICENSE.txt).
